@@ -26,13 +26,14 @@
 **myFT** is a client-server file transfer system written in pure C using POSIX sockets and pthreads. It provides a simple yet robust solution for transferring files over TCP networks with support for concurrent client connections.
 
 ```
-┌─────────────────┐         TCP/IP         ┌─────────────────┐
+┌─────────────────┐         TCP/IP          ┌─────────────────┐
 │   myFTclient    │◄──────────────────────►│   myFTserver    │
-└─────────────────┘                        └─────────────────┘
-   📤 Upload                                🔄 Multi-thread
-   📥 Download                              🔒 Mutex sync  
-   📂 List files                            📁 File I/O    
-                       
+│                 │                         │                 │
+│  📤 Upload      │                         │  🔄 Multi-thread│
+│  📥 Download    │                         │  🔒 Mutex sync  │
+│  📂 List files  │                         │  📁 File I/O    │
+└─────────────────┘                         └─────────────────┘
+```
 
 ---
 
@@ -74,15 +75,10 @@
 
 ## 📦 Prerequisites
 
-```bash
-# Required
-- GCC compiler
-- POSIX-compliant OS (Linux/macOS)
-- pthread library
-
-# Optional
-- Make (for build automation)
-```
+- **GCC** compiler
+- **POSIX-compliant OS** (Linux/macOS)
+- **pthread** library
+- **Make** (optional, for build automation)
 
 ---
 
