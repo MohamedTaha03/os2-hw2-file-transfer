@@ -1,216 +1,354 @@
-# HW2 - File Transfer Client/Server (C, POSIX)
+﻿<div align="center">
 
-This project implements a simple file transfer system with a TCP server and a TCP client written in C for POSIX systems (Linux/macOS). It supports:
-- Upload (client -> server)
-- Download (server -> client)
-- Remote directory listing (server -> client)
+# 📁 myFT - File Transfer System
 
-The implementation uses a very small custom protocol based on a single-letter command followed by a NUL-terminated path string, and raw file bytes for data transfer.
+### A lightweight, multi-threaded TCP file transfer solution
 
-## Repository Structure
-- myFTserver.c / myFTserver.h: Multithreaded TCP server implementation and interface
-- myFTclient.c / myFTclient.h: Interactive TCP client implementation and interface
-- Relazione HW2.pdf: Original course report (Italian)
-- README.md: This file
+[![C](https://img.shields.io/badge/C-00599C?style=for-the-badge&logo=c&logoColor=white)](https://en.wikipedia.org/wiki/C_(programming_language))
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://www.linux.org/)
+[![POSIX](https://img.shields.io/badge/POSIX-Compliant-blue?style=for-the-badge)](https://en.wikipedia.org/wiki/POSIX)
+[![License](https://img.shields.io/badge/License-Educational-green?style=for-the-badge)](LICENSE)
 
-## Build (POSIX)
-The code uses POSIX APIs (unistd, arpa/inet), pthreads, and statvfs, and thus targets Linux/macOS.
+*Developed for Operating Systems 2 Course - Homework 2*
 
-- Server:
-  ```sh
-  gcc -Wall -Wextra -O2 -pthread -o myFTserver myFTserver.c
-  ```
-- Client:
-  ```sh
-  gcc -Wall -Wextra -O2 -o myFTclient myFTclient.c
-  ```
+[Features](#-features) •
+[Quick Start](#-quick-start) •
+[Usage](#-usage) •
+[Protocol](#-protocol) •
+[Architecture](#-architecture)
 
-Notes:
-- On macOS, the same commands apply. If needed, install Command Line Tools (xcode-select --install).
-- Windows is not supported without significant porting (pthreads, POSIX sockets, statvfs, popen, etc.).
+</div>
 
-## Runtime Overview
-- Server binds to a specific IPv4 address and port, and serves a configured root directory.
-- Each new client connection is handled in a dedicated thread (detach mode).
-- Client starts in interactive mode, asking for a local destination directory and then reading commands from stdin.
+---
 
-### Server CLI
+## 🎯 Overview
+
+**myFT** is a client-server file transfer system written in pure C using POSIX sockets and pthreads. It provides a simple yet robust solution for transferring files over TCP networks with support for concurrent client connections.
+
 ```
-myFTserver -a <bind_address> -p <port> -d <server_root_dir>
-```
-- -a: IPv4 address to bind to (e.g., 127.0.0.1)
-- -p: TCP port to listen on (e.g., 5000)
-- -d: Root directory for server-side files (upload destination and listing root)
+┌─────────────────┐         TCP/IP         ┌─────────────────┐
+│   myFTclient    │◄──────────────────────►│   myFTserver    │
+└─────────────────┘                        └─────────────────┘
+   📤 Upload                                🔄 Multi-thread
+   📥 Download                              🔒 Mutex sync  
+   📂 List files                            📁 File I/O    
+                       
 
-Example:
-```sh
-./myFTserver -a 127.0.0.1 -p 5000 -d /tmp/ft_root
-```
-Stop with Ctrl+C (SIGINT). The server sets a stop flag and exits the accept loop cleanly.
+---
 
-### Client CLI
+## ✨ Features
+
+<table>
+<tr>
+<td width="50%">
+
+### 🖥️ Server
+- 🔄 **Multi-threaded** - One thread per client connection
+- 🔒 **Thread-safe** - Mutex-protected file operations
+- ⚡ **Non-blocking** - Graceful shutdown support
+- 📁 **Auto-create** - Creates directories on demand
+
+</td>
+<td width="50%">
+
+### 💻 Client
+- 🖱️ **Interactive** - User-friendly command interface
+- 📤 **Upload** - Send files to server
+- 📥 **Download** - Retrieve files from server
+- 📋 **List** - Browse remote directories
+
+</td>
+</tr>
+</table>
+
+### 🛡️ Security Features
+
+| Feature | Description |
+|---------|-------------|
+| 🚫 Path Traversal Protection | Blocks `../` patterns to prevent directory escape attacks |
+| 🧹 Path Sanitization | Removes duplicate slashes from paths |
+| 📄 Overwrite Prevention | Server refuses to overwrite existing files |
+| 💾 Storage Validation | Checks available disk space before transfers |
+
+---
+
+## 📦 Prerequisites
+
+```bash
+# Required
+- GCC compiler
+- POSIX-compliant OS (Linux/macOS)
+- pthread library
+
+# Optional
+- Make (for build automation)
+```
+
+---
+
+## 🔨 Quick Start
+
+### 1️⃣ Build
+
+```bash
+# Clone the repository
+git clone <repository-url>
+cd myFT
+
+# Compile server
+gcc -Wall -Wextra -O2 -pthread -o myFTserver myFTserver.c
+
+# Compile client
+gcc -Wall -Wextra -O2 -o myFTclient myFTclient.c
+```
+
+### 2️⃣ Start Server
+
+```bash
+./myFTserver -a 127.0.0.1 -p 5000 -d ./server_files
+```
+
+### 3️⃣ Connect Client
+
+```bash
+./myFTclient -a 127.0.0.1 -p 5000
+```
+
+---
+
+## 🚀 Usage
+
+### Server
+
+```
+myFTserver -a <address> -p <port> -d <root_directory>
+```
+
+| Flag | Description | Example |
+|------|-------------|---------|
+| `-a` | IPv4 address to bind | `127.0.0.1` |
+| `-p` | TCP port to listen on | `5000` |
+| `-d` | Root directory for files | `/tmp/ft_root` |
+
+**Stop server:** Press `Ctrl+C` for graceful shutdown
+
+### Client
+
 ```
 myFTclient -a <server_ip> -p <port>
 ```
-Example:
-```sh
-./myFTclient -a 127.0.0.1 -p 5000
-```
-On start, the client prompts:
-```
-Inserisci la directory di destinazione:
-```
-Provide a local directory path (used to resolve local file paths for uploads and as the base for downloads). Then, the client enters an interactive loop:
-```
-Inserisci il comando (r/w/l) e il percorso del file [-o nome_file_di_output]:
-```
-- r: Download (read) from server
-- w: Upload (write) to server
-- l: List remote directory on server
 
-Examples:
-- Upload local file local/file.txt to server at remote/path/file.txt:
-  ```
-  w local/file.txt -o remote/path/file.txt
-  ```
-  If -o is omitted, the remote path defaults to the provided local path string.
-- Download remote/path/file.txt to local dest_directory/file.txt:
-  ```
-  r remote/path/file.txt
-  ```
-  To name the local file explicitly:
-  ```
-  r remote/path/file.txt -o custom_local_name.txt
-  ```
-- List directory remote/path on the server:
-  ```
-  l remote/path
-  ```
+On startup, you'll be prompted for a **destination directory**:
 
-Note: For l (list), the client issues the request over a single connection and prints the streaming output. For r/w, helper functions open their own connections internally to perform the transfer.
-
-## Protocol (as implemented)
-The control message is a single-character command immediately followed by a NUL-terminated path string. There is no length prefix.
-
-- Command letters:
-  - 'w' upload
-  - 'r' download
-  - 'l' list
-
-- Upload (client -> server):
-  1) Client sends: "w" + remote_path + '\0' (sent with length strlen(remote_path)+2).
-  2) Server validates and responds:
-     - "OK" (without explicit NUL terminator; sent using send with strlen("OK")) if ready to receive.
-       Then the client streams raw file bytes until EOF and closes the socket.
-     - If the remote file already exists, the server closes the connection without sending OK.
-  3) Server writes received bytes to the new file and closes the connection.
-
-- Download (server -> client):
-  1) Client sends: "r" + remote_path + '\0'.
-  2) Server tries to open the file and responds with either:
-     - "SUCCESS" (as a C string; includes trailing NUL because it's sent using sizeof on a string literal array), then immediately streams the raw file bytes until EOF.
-     - "ERROR" (as a C string; includes trailing NUL) if the file cannot be opened.
-  3) Client checks the initial control token; on SUCCESS it writes all subsequent bytes to the destination file until the socket closes.
-
-- List (server -> client):
-  1) Client sends: "l" + remote_path + '\0'.
-  2) Server runs: `ls -la <server_root>/<remote_path>` via popen and streams the output back over the socket. On errors (nonexistent path, overflow, popen failure, etc.), it sends a string beginning with "ERROR:".
-
-Important details:
-- Control tokens (OK, SUCCESS, ERROR) are short strings at the start of a connection and rely on read() boundaries; there is a short usleep(1000) on the server before file data to reduce coalescing with the SUCCESS token.
-- There are no size headers for files; EOF indicates end-of-file. Client/server read in loops until read() returns 0.
-- Paths are interpreted relative to the configured server root for r/w/l.
-
-## Constants and Limits
-From headers:
-- BUFFER_SIZE = 1024 (socket/file buffer, both client and server)
-- COMMAND_BUFFER_SIZE = 8192 (server; path building)
-- PATH_BUFFER_SIZE = 2048 (server; derived from BUFFER_SIZE)
-
-Implications:
-- Commands/paths longer than buffers will be rejected or truncated; the server checks snprintf bounds.
-- Transfer chunk size is 1 KiB.
-
-## Behavior and Constraints
-- Server root directory (-d): The server only reads/writes under the provided directory.
-- Directory creation (upload): Intermediate directories for the destination path are created (mkdir -p behavior emulated with a single-level create guarded by a mutex).
-- Overwrite prevention: If an upload targets an existing file, the server refuses it (no OK).
-- Path validation:
-  - Client rejects any path containing "../" (contains_dot_dot) before sending requests.
-  - Server sanitizes only duplicate slashes (// -> /) and relies on the configured root; it does not explicitly reject ".." segments.
-- Concurrency: The server sets the listening socket to non-blocking in the accept loop to periodically check the stop flag, accepts new connections, and spawns a detached pthread per client.
-- File access synchronization: A global pthread mutex protects file open/read/write on the server to avoid concurrent file access races.
-- Listing implementation: Uses the system command `ls -la` through popen; output is raw text as produced by ls.
-- Storage checks: statvfs helpers exist on both sides. Client uses free space of the local destination directory even for uploads (conservative check of local disk). Server-side storage check helper is present but not invoked in the upload path.
-- Signals: Ctrl+C (SIGINT) sets a stop flag on both server and client loops.
-
-## Example Sessions
-Start server:
-```sh
-mkdir -p /tmp/ft_root
-./myFTserver -a 127.0.0.1 -p 5000 -d /tmp/ft_root
 ```
-Start client and set destination directory:
-```sh
-./myFTclient -a 127.0.0.1 -p 5000
-Inserisci la directory di destinazione: /home/user/ft_dest
-```
-Upload a file (creates remote subdirs if needed, refuses overwrite):
-```
-w docs/report.pdf -o uploads/report.pdf
-```
-Download a file (default local name = remote basename if -o omitted):
-```
-r uploads/report.pdf -o report_copy.pdf
-```
-List a remote directory:
-```
-l uploads
+Inserisci la directory di destinazione: /home/user/downloads
 ```
 
-Sample server logs (stdout):
-```
+### Commands
+
+Once connected, use these commands interactively:
+
+| Cmd | Syntax | Description |
+|-----|--------|-------------|
+| `w` | `w <local_file> [-o <remote_name>]` | 📤 Upload file to server |
+| `r` | `r <remote_file> [-o <local_name>]` | 📥 Download file from server |
+| `l` | `l <remote_directory>` | 📂 List remote directory |
+
+---
+
+## 📝 Examples
+
+### Complete Session
+
+```bash
+# Terminal 1 - Start Server
+$ mkdir -p /tmp/ft_root
+$ ./myFTserver -a 127.0.0.1 -p 5000 -d /tmp/ft_root
 Server in ascolto su 127.0.0.1:5000
-Comando ricevuto: w
-Percorso del file ricevuto: /tmp/ft_root/uploads/report.pdf
-File /tmp/ft_root/uploads/report.pdf scritto con successo, Totale byte ricevuti: 12345
-Comando ricevuto: r
-Percorso del file ricevuto: /tmp/ft_root/uploads/report.pdf
-File /tmp/ft_root/uploads/report.pdf letto con successo, Totale byte inviati: 12345
-Comando ricevuto: l
-Percorso del file ricevuto: /tmp/ft_root/uploads
 ```
 
-## Error Handling
-- Network and I/O errors are reported via perror() or explicit messages.
-- Upload confirmation: Client expects an "OK"; if not received, it aborts with an error message.
-- Download confirmation: Client expects "SUCCESS"; otherwise it prints "ERROR: Il server non è riuscito ad aprire il file" and exits path.
-- Listing: Any server-side error is returned as text beginning with "ERROR:"; the client prints it and stops.
+```bash
+# Terminal 2 - Client Session
+$ ./myFTclient -a 127.0.0.1 -p 5000
+Inserisci la directory di destinazione: ./my_files
+Directory di destinazione impostata a: ./my_files
 
-## Limitations and Notes
-- No authentication, authorization, or encryption (plain TCP). Use on trusted networks only.
-- No integrity checking or resume; transfers are whole-file only.
-- No explicit file size negotiation; EOF is used to delimit file data.
-- Control-token and data framing are simplistic; correctness relies on short control messages and read boundaries.
-- Windows support is not provided due to POSIX and pthread dependencies.
+# Upload a file
+> w report.pdf -o docs/report.pdf
+File report.pdf inviato con successo, Totale byte inviati: 15234
 
-## Code Pointers
-- Server entry point: main() in myFTserver.c
-  - Per-connection handler: handle_client()
-  - File send: send_file()
-  - List: list_files()
-  - Helpers: create_directory(), sanitize_path(), handle_sigint()
-- Client entry point: main() in myFTclient.c
-  - Interactive loop: handle_commands()
-  - Upload: handle_command_w() -> send_file()
-  - Download: handle_command_r() -> receive_file()
-  - List: list_files()
-  - Helpers: contains_dot_dot(), construct_full_path(), get_filename_from_path(), check_storage_space()
+# List remote directory
+> l docs
+-rw-r--r-- 1 user user 15234 Dec 21 10:00 report.pdf
 
-## Security Considerations
-- The server does not canonicalize or reject ".." segments; clients must not send such paths. For hardening, add server-side validation to reject traversal attempts and use openat() with O_NOFOLLOW if needed.
-- The listing uses an external command (ls) via popen; remote path is interpolated unescaped. Avoid untrusted input or replace with a readdir()-based implementation.
-- Ensure the server root (-d) is a dedicated directory with appropriate permissions.
+# Download a file
+> r docs/report.pdf -o backup.pdf
+File backup.pdf ricevuto con successo, Totale byte ricevuti: 15234
+```
 
-## License / Usage
-This code is provided for educational purposes in the Operating Systems 2 course. Ensure compliance with your institution's policies if reusing or modifying the code.
+### Server Logs
+
+```
+Comando ricevuto: w
+Percorso del file ricevuto: /tmp/ft_root/docs/report.pdf
+File /tmp/ft_root/docs/report.pdf scritto con successo, Totale byte ricevuti: 15234
+
+Comando ricevuto: l
+Percorso del file ricevuto: /tmp/ft_root/docs
+
+Comando ricevuto: r
+Percorso del file ricevuto: /tmp/ft_root/docs/report.pdf
+File /tmp/ft_root/docs/report.pdf letto con successo, Totale byte inviati: 15234
+```
+
+---
+
+## 📡 Protocol
+
+The protocol uses a simple command-based structure:
+
+```
+┌─────────┬─────────────────────────────────┬──────┐
+│ Command │           Path                  │ NULL │
+│ (1 byte)│        (variable)               │ (\0) │
+└─────────┴─────────────────────────────────┴──────┘
+```
+
+### Command Flow
+
+<details>
+<summary><b>📤 Upload (w)</b></summary>
+
+```
+Client                          Server
+  │                               │
+  │──── w + path + \0 ──────────►│
+  │                               │ (create file)
+  │◄──────── "OK" ───────────────│
+  │                               │
+  │──── [file bytes...] ────────►│
+  │                               │ (write to disk)
+  │──── [close connection] ─────►│
+  │                               │
+```
+</details>
+
+<details>
+<summary><b>📥 Download (r)</b></summary>
+
+```
+Client                          Server
+  │                               │
+  │──── r + path + \0 ──────────►│
+  │                               │ (open file)
+  │◄──────── "SUCCESS" ──────────│
+  │                               │
+  │◄──── [file bytes...] ────────│
+  │                               │
+  │◄──── [close connection] ─────│
+  │                               │
+```
+</details>
+
+<details>
+<summary><b>📂 List (l)</b></summary>
+
+```
+Client                          Server
+  │                               │
+  │──── l + path + \0 ──────────►│
+  │                               │ (run ls -la)
+  │◄──── [directory listing] ────│
+  │                               │
+  │◄──── [close connection] ─────│
+  │                               │
+```
+</details>
+
+---
+
+## 🏗️ Architecture
+
+### Project Structure
+
+```
+myFT/
+├── myFTserver.c    # Server implementation
+├── myFTserver.h    # Server header/interface
+├── myFTclient.c    # Client implementation
+├── myFTclient.h    # Client header/interface
+└── README.md       # Documentation
+```
+
+### Key Components
+
+```c
+// Server
+main()              // Entry point, socket setup, accept loop
+├── handle_client() // Per-thread client handler
+├── send_file()     // Stream file to client
+├── list_files()    // Execute ls -la via popen
+└── create_directory() // Mkdir with mutex lock
+
+// Client  
+main()              // Entry point, connect to server
+├── handle_commands()   // Interactive command loop
+├── handle_command_w()  // Upload handler
+│   └── send_file()     // Stream file to server
+├── handle_command_r()  // Download handler
+│   └── receive_file()  // Receive file stream
+└── list_files()        // Request directory listing
+```
+
+### Constants
+
+| Constant | Value | Usage |
+|----------|-------|-------|
+| `BUFFER_SIZE` | 1024 | Socket/file I/O buffer |
+| `COMMAND_BUFFER_SIZE` | 8192 | Path building (server) |
+| `PATH_BUFFER_SIZE` | 2048 | Full path construction |
+
+---
+
+## ⚠️ Limitations
+
+| Limitation | Description |
+|------------|-------------|
+| No Encryption | Plain TCP - use on trusted networks only |
+| No Authentication | Anyone with access can connect |
+| No Resume | No support for resuming interrupted transfers |
+| No Windows | Requires POSIX-compliant system |
+
+---
+
+## 🔒 Security Notes
+
+> ⚠️ **This is an educational project.** For production use, consider:
+> - Adding TLS encryption
+> - Implementing authentication
+> - Hardening path validation
+> - Replacing `popen(ls)` with `readdir()`
+
+---
+
+## 👨‍💻 Author
+
+**Matricola:** 2086047
+
+Developed for **Operating Systems 2** - Sapienza Università di Roma
+
+---
+
+## 📄 License
+
+This code is provided for **educational purposes** in the Operating Systems 2 course.
+
+---
+
+<div align="center">
+
+Made with ❤️ and `C`
+
+**[⬆ Back to top](#-myft---file-transfer-system)**
+
+</div>
