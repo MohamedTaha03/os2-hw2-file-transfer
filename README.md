@@ -27,12 +27,12 @@
 
 ```
 ┌─────────────────┐         TCP/IP          ┌─────────────────┐
-│   myFTclient    │◄──────────────────────►│   myFTserver    │
-│                 │                         │                 │
-│  📤 Upload      │                         │  🔄 Multi-thread│
-│  📥 Download    │                         │  🔒 Mutex sync  │
-│  📂 List files  │                         │  📁 File I/O    │
+│   myFTclient    │◄──────────────────────► │   myFTserver    │
 └─────────────────┘                         └─────────────────┘
+  📤 Upload                                  🔄 Multi-thread
+  📥 Download                                🔒 Mutex sync  
+  📂 List files                              📁 File I/O    
+                      
 ```
 
 ---
